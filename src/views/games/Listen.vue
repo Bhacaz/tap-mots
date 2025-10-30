@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { onBeforeRouteLeave, useRouter, useRoute } from 'vue-router';
+import { onBeforeRouteLeave, useRouter } from 'vue-router';
 import { Word } from '../../models/Word';
 import Confetti from "../../components/Confetti.vue";
 
 const router = useRouter();
-const route = useRoute();
 
-// Read timeGoodAnswer from route query params with default value
+// Configuration
 const timeGoodAnswer = ref(5);
-if (route.query.timeGoodAnswer) {
-  timeGoodAnswer.value = parseInt(route.query.timeGoodAnswer as string, 10);
-}
+const configMode = ref(true);
+const gameInProgress = ref(false);
 
+// Game state
 const words = ref<Word[]>([]);
 const currentWord = ref<Word | null>(null);
 const inputValue = ref('');
@@ -21,8 +20,8 @@ const inputBorderColor = ref('');
 const showWrongWord = ref<string | null>(null);
 const showWrongInput = ref<string | null>(null);
 const waitingForNextWord = ref(false);
-const gameInProgress = ref(false);
 
+// Load words from localStorage
 const storedItems = localStorage.getItem('words');
 if (storedItems) {
   const parsedWords = JSON.parse(storedItems);
@@ -50,13 +49,23 @@ onBeforeRouteLeave((_to, _from, next) => {
   }
 });
 
+// Start the game
+const startGame = () => {
+  if (words.value.length === 0) {
+    router.push('/words');
+    return;
+  }
+  
+  configMode.value = false;
+  focusInput();
+  setRandomCurrentWord();
+};
+
 onMounted(() => {
   if (words.value.length === 0) {
     router.push('/words');
     return;
   }
-  focusInput()
-  setRandomCurrentWord();
   window.addEventListener('beforeunload', handleBeforeUnload);
 });
 
@@ -95,6 +104,8 @@ const setRandomCurrentWord = () => {
 };
 
 const handleKeydown = (event: KeyboardEvent) => {
+  if (!gameInProgress.value || configMode.value) return;
+  
   if (event.key === 'Enter' && currentWord.value) {
     if (inputValue.value === '') { return; }
     
@@ -130,40 +141,66 @@ const handleKeydown = (event: KeyboardEvent) => {
 </script>
 
 <template>
-<!--  <p>{{currentWord}}</p>-->
   <div class="p-4 flex flex-col items-center">
-    <div class="w-lg">
-      <div class="flex pt-8">
-        <input
-            v-model="inputValue"
-            @keydown="handleKeydown"
-            :class="`input input-bordered w-full mb-4 ${inputBorderColor}`"
-            ref="inputRef"
-        />
-        <button @click="speakCurrentWord" class="btn btn-primary ml-2">
-          <i class="bi bi-volume-up text-2xl"></i>
+    <!-- Configuration Mode -->
+    <div v-if="configMode" class="w-full max-w-md mt-12">
+      <h1 class="text-3xl font-bold text-center mb-8">Écouter</h1>
+      
+      <div class="space-y-6">
+        <div class="form-control">
+          <label class="label">
+            <span class="label-text font-semibold">Bonnes réponses pour valider</span>
+          </label>
+          <input 
+            v-model.number="timeGoodAnswer" 
+            type="number" 
+            min="1" 
+            max="20" 
+            class="input input-bordered w-full"
+          />
+        </div>
+
+        <button @click="startGame" class="btn btn-primary w-full mt-8">
+          Commencer
         </button>
       </div>
     </div>
-    <div class="h-28">
-        <div v-if="showWrongWord && showWrongInput" class="text-center p-3 px-8 bg-base-200 rounded-lg shadow-sm">
-          <p class="text-red-500 font-bold">{{ showWrongInput }}</p>
-          <p class="text-green-500 font-bold">{{ showWrongWord }}</p>
-          <p class="text-sm text-base-content mt-2">Appuyer ↵ pour continuer</p>
+
+    <!-- Game Mode -->
+    <div v-else class="w-full">
+      <div class="w-lg max-w-2xl mx-auto">
+        <div class="flex pt-8">
+          <input
+              v-model="inputValue"
+              @keydown="handleKeydown"
+              :class="`input input-bordered w-full mb-4 ${inputBorderColor}`"
+              ref="inputRef"
+          />
+          <button @click="speakCurrentWord" class="btn btn-primary ml-2">
+            <i class="bi bi-volume-up text-2xl"></i>
+          </button>
         </div>
       </div>
-    <div class="flex justify-evenly w-full">
-      <div v-for="(word, index) in words" :key="index" >
-        <div class="w-16 h-48 border rounded-md border-gray-300 relative">
-          <div :style="{ height: word.completionPercentage(timeGoodAnswer) + '%' }"
-     :class="word.completed(timeGoodAnswer) ? 'bg-emerald-300 border-white' : 'bg-blue-400'"
-     class="w-full rounded-md absolute bottom-0 progress-bar"></div>
+      <div class="h-28">
+          <div v-if="showWrongWord && showWrongInput" class="text-center p-3 px-8 bg-base-200 rounded-lg shadow-sm">
+            <p class="text-red-500 font-bold">{{ showWrongInput }}</p>
+            <p class="text-green-500 font-bold">{{ showWrongWord }}</p>
+            <p class="text-sm text-base-content mt-2">Appuyer ↵ pour continuer</p>
+          </div>
         </div>
-        <p v-if="word.completed(timeGoodAnswer)" class="pt-2 text-center">{{ word.text }}</p>
+      <div class="flex justify-evenly w-full">
+        <div v-for="(word, index) in words" :key="index" >
+          <div class="w-16 h-48 border rounded-md border-gray-300 relative">
+            <div :style="{ height: word.completionPercentage(timeGoodAnswer) + '%' }"
+       :class="word.completed(timeGoodAnswer) ? 'bg-emerald-300 border-white' : 'bg-blue-400'"
+       class="w-full rounded-md absolute bottom-0 progress-bar"></div>
+          </div>
+          <p v-if="word.completed(timeGoodAnswer)" class="pt-2 text-center">{{ word.text }}</p>
+        </div>
       </div>
+      <Confetti v-if="words.length > 0 && words.filter(word => word.completed(timeGoodAnswer)).length === words.length" />
     </div>
   </div>
-  <Confetti v-if="words.length > 0 && words.filter(word => word.completed(timeGoodAnswer)).length === words.length" />
 </template>
 
 <style scoped>

@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router';
 
 const router = useRouter();
 const words = ref<string[]>([]);
-const timeGoodAnswer = ref(5);
 
 onMounted(() => {
   const storedItems = localStorage.getItem('words');
@@ -23,17 +22,14 @@ const games = [
     description: 'Écoute le mot et tape-le',
     icon: 'bi-volume-up',
     route: '/listen',
-    color: 'btn-primary',
-    hasSettings: true
+    color: 'btn-primary'
   },
   {
     name: 'Flashcards',
     description: 'Révise avec des cartes mémoire',
     icon: 'bi-card-text',
     route: '/flashcards',
-    color: 'btn-secondary',
-    disabled: true,
-    hasSettings: false
+    color: 'btn-secondary'
   }
 ];
 </script>
@@ -52,35 +48,13 @@ const games = [
           </div>
           <p class="text-base-content/70 mb-4">{{ game.description }}</p>
           
-          <!-- Game Settings -->
-          <div v-if="game.hasSettings && game.name === 'Écouter'" class="mb-4 p-3 bg-base-300 rounded-lg">
-            <div class="flex items-center justify-between">
-              <label :for="`setting-${index}`" class="text-sm">Bonnes réponses pour valider :</label>
-              <input 
-                :id="`setting-${index}`" 
-                type="number" 
-                min="1" 
-                v-model="timeGoodAnswer" 
-                class="input input-bordered input-sm w-20" 
-              />
-            </div>
-          </div>
-          
           <div class="card-actions justify-end">
             <RouterLink 
-              v-if="!game.disabled" 
-              :to="{ path: game.route, query: { timeGoodAnswer: timeGoodAnswer.toString() } }" 
+              :to="game.route" 
               :class="`btn ${game.color}`"
             >
               Jouer <i class="bi bi-play ml-1"></i>
             </RouterLink>
-            <button 
-              v-else 
-              class="btn btn-disabled" 
-              disabled
-            >
-              Bientôt disponible
-            </button>
           </div>
         </div>
       </div>
