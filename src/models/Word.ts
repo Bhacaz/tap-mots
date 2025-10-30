@@ -1,8 +1,3 @@
-export function getTimeGoodAnswer(): number {
-    const stored = typeof window !== 'undefined' ? localStorage.getItem('TIME_GOOD_ANSWER') : null;
-    return stored ? parseInt(stored, 10) : 5;
-}
-
 export class Word {
     text: string;
     progress: number;
@@ -12,15 +7,15 @@ export class Word {
         this.progress = 0;
     }
 
-    completed(): boolean {
-        return this.progress >= getTimeGoodAnswer();
+    completed(requiredProgress: number): boolean {
+        return this.progress >= requiredProgress;
     }
 
     increaseProgress(): void {
         this.progress += 1;
     }
 
-    completionPercentage(): number {
-        return this.progress / getTimeGoodAnswer() * 100;
+    completionPercentage(requiredProgress: number): number {
+        return this.progress / requiredProgress * 100;
     }
 }

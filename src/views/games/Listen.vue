@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { onBeforeRouteLeave, useRouter } from 'vue-router';
-import { Word } from '../models/Word';
-import Confetti from "../components/Confetti.vue";
+import { onBeforeRouteLeave, useRouter, useRoute } from 'vue-router';
+import { Word } from '../../models/Word';
+import Confetti from "../../components/Confetti.vue";
 
 const router = useRouter();
+const route = useRoute();
+
+// Read timeGoodAnswer from route query params with default value
+const timeGoodAnswer = ref(5);
+if (route.query.timeGoodAnswer) {
+  timeGoodAnswer.value = parseInt(route.query.timeGoodAnswer as string, 10);
+}
 
 const words = ref<Word[]>([]);
 const currentWord = ref<Word | null>(null);
@@ -30,7 +37,7 @@ const handleBeforeUnload = (event: BeforeUnloadEvent) => {
 };
 
 // Guard for Vue Router navigation
-onBeforeRouteLeave((to, from, next) => {
+onBeforeRouteLeave((_to, _from, next) => {
   if (gameInProgress.value) {
     const answer = window.confirm('Voulez-vous vraiment quitter la partie en cours? Votre progression sera perdue.');
     if (answer) {
@@ -75,7 +82,7 @@ const speakCurrentWord = () => {
 };
 
 const setRandomCurrentWord = () => {
-  const availableWords = words.value.filter(word => !word.completed());
+  const availableWords = words.value.filter(word => !word.completed(timeGoodAnswer.value));
   if (availableWords.length > 0) {
     const i = Math.floor(Math.random() * availableWords.length);
     currentWord.value = availableWords[i];
@@ -148,15 +155,15 @@ const handleKeydown = (event: KeyboardEvent) => {
     <div class="flex justify-evenly w-full">
       <div v-for="(word, index) in words" :key="index" >
         <div class="w-16 h-48 border rounded-md border-gray-300 relative">
-          <div :style="{ height: word.completionPercentage() + '%' }"
-     :class="word.completed() ? 'bg-emerald-300 border-white' : 'bg-blue-400'"
+          <div :style="{ height: word.completionPercentage(timeGoodAnswer) + '%' }"
+     :class="word.completed(timeGoodAnswer) ? 'bg-emerald-300 border-white' : 'bg-blue-400'"
      class="w-full rounded-md absolute bottom-0 progress-bar"></div>
         </div>
-        <p v-if="word.completed()" class="pt-2 text-center">{{ word.text }}</p>
+        <p v-if="word.completed(timeGoodAnswer)" class="pt-2 text-center">{{ word.text }}</p>
       </div>
     </div>
   </div>
-  <Confetti v-if="words.length > 0 && words.filter(word => word.completed()).length === words.length" />
+  <Confetti v-if="words.length > 0 && words.filter(word => word.completed(timeGoodAnswer)).length === words.length" />
 </template>
 
 <style scoped>
