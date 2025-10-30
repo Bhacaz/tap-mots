@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
+import { onBeforeRouteLeave, useRouter } from 'vue-router';
 import { Word } from '../models/Word';
 import Confetti from "../components/Confetti.vue";
+
+const router = useRouter();
 
 const words = ref<Word[]>([]);
 const currentWord = ref<Word | null>(null);
@@ -11,26 +14,47 @@ const inputBorderColor = ref('');
 const showWrongWord = ref<string | null>(null);
 const showWrongInput = ref<string | null>(null);
 const waitingForNextWord = ref(false);
+const gameInProgress = ref(false);
 
 const storedItems = localStorage.getItem('words');
 if (storedItems) {
   const parsedWords = JSON.parse(storedItems);
-  words.value = parsedWords.map((w: { text: string; progress: number }) => {
-    const word = new Word(w.text);
-    word.progress = w.progress || 0;
-    return word;
-  });
+  words.value = parsedWords.map((wordText: string) => new Word(wordText));
 }
 
-function saveProgress() {
-  // Save array of { text, progress }
-  const toStore = words.value.map(word => ({ text: word.text, progress: word.progress }));
-  localStorage.setItem('words', JSON.stringify(toStore));
-}
+const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+  if (gameInProgress.value) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+};
+
+// Guard for Vue Router navigation
+onBeforeRouteLeave((to, from, next) => {
+  if (gameInProgress.value) {
+    const answer = window.confirm('Voulez-vous vraiment quitter la partie en cours? Votre progression sera perdue.');
+    if (answer) {
+      next();
+    } else {
+      next(false);
+    }
+  } else {
+    next();
+  }
+});
 
 onMounted(() => {
+  if (words.value.length === 0) {
+    router.push('/words');
+    return;
+  }
   focusInput()
   setRandomCurrentWord();
+  window.addEventListener('beforeunload', handleBeforeUnload);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload);
 });
 
 const focusInput = () => {
@@ -55,9 +79,11 @@ const setRandomCurrentWord = () => {
   if (availableWords.length > 0) {
     const i = Math.floor(Math.random() * availableWords.length);
     currentWord.value = availableWords[i];
-    speakCurrentWord()
+    speakCurrentWord();
+    gameInProgress.value = true;
   } else {
     currentWord.value = null;
+    gameInProgress.value = false;
   }
 };
 
@@ -79,7 +105,6 @@ const handleKeydown = (event: KeyboardEvent) => {
     if (inputValue.value.trim().toLowerCase() === currentWord.value.text.trim().toLowerCase()) {
       inputBorderColor.value = 'focus:border-green-500';
       currentWord.value.increaseProgress();
-      saveProgress(); // Save after progress update
       inputValue.value = '';
       setRandomCurrentWord();
       
@@ -131,7 +156,7 @@ const handleKeydown = (event: KeyboardEvent) => {
       </div>
     </div>
   </div>
-  <Confetti v-if="words.filter(word => word.completed()).length === words.length" />
+  <Confetti v-if="words.length > 0 && words.filter(word => word.completed()).length === words.length" />
 </template>
 
 <style scoped>

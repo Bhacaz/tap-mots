@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 
 const newItem = ref('');
-const words = ref<{ text: string; progress: number }[]>([]);
+const words = ref<string[]>([]);
 const tooltipMessage = ref('');
 const tooltipVisible = ref(false);
 const timeGoodAnswer = ref(5);
@@ -19,26 +19,25 @@ if (query) {
   let wordsValue = params.get('l');
   if (wordsValue) {
     const value = atob(wordsValue);
-    words.value = value.split(';').map((t: string) => ({ text: t, progress: 0 }));
+    words.value = value.split(';');
   }
 } else {
   const storedItems = localStorage.getItem('words');
   if (storedItems) {
-    const parsed = JSON.parse(storedItems);
-    words.value = parsed.map((t: any) => ({ text: t.text, progress: t.progress || 0 }));
+    words.value = JSON.parse(storedItems);
   }
 }
 
 const addItem = () => {
   if (newItem.value.trim()) {
-    words.value.unshift({ text: newItem.value.trim().toLowerCase(), progress: 0 });
+    words.value.unshift(newItem.value.trim().toLowerCase());
     newItem.value = '';
   }
 };
 
 const editItem = (index: number, newValue: string) => {
   if (newValue.trim()) {
-    words.value[index].text = newValue.trim();
+    words.value[index] = newValue.trim();
   }
 };
 
@@ -47,7 +46,7 @@ const removeItem = (index: number) => {
 };
 
 const shareLink = () => {
-  return '/words?l=' + btoa(words.value.map(w => w.text).join(';'));
+  return '/words?l=' + btoa(words.value.join(';'));
 };
 
 const copyLinkToClipboard = async () => {
@@ -82,7 +81,7 @@ watch(words, (newItems) => {
     </div>
     <ul class="list-none p-0">
       <li v-for="(item, index) in words" :key="index" class="flex items-center mb-2">
-        <input v-model="words[index].text" @blur="editItem(index, item.text)" class="input input-bordered flex-grow mr-2" />
+        <input v-model="words[index]" @blur="editItem(index, item)" class="input input-bordered flex-grow mr-2" />
         <button @click="removeItem(index)" class="btn btn-error">
           <i class="bi bi-trash"></i>
         </button>
